@@ -1,3 +1,4 @@
+
 name: Playwright Tests
 
 on:
@@ -9,7 +10,7 @@ on:
 jobs:
   test:
     timeout-minutes: 60
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Windows, X64]
 
     steps:
       - name: Checkout repository
@@ -27,10 +28,34 @@ jobs:
         run: npx playwright install chromium
 
       - name: Start application
-        shell: cmd
+        shell: powershell
         run: |
-          cd /d C:\TestTracker\Vercel-main\Vercel-main
-          start "Test Management App" cmd /c "npm run dev:all"
+          $alreadyRunning = $false
+
+          try {
+            Invoke-WebRequest -Uri "http://localhost:5174/" -UseBasicParsing -TimeoutSec 5 | Out-Null
+            $alreadyRunning = $true
+          } catch {}
+
+          if (-not $alreadyRunning) {
+            Start-Process -FilePath "cmd.exe" -ArgumentList '/c "cd /d C:\TestTracker\Vercel-main\Vercel-main && npm run dev:all"' -WindowStyle Hidden
+          }
+
+          $ready = $false
+
+          for ($i = 0; $i -lt 60; $i++) {
+            try {
+              Invoke-WebRequest -Uri "http://localhost:5174/" -UseBasicParsing -TimeoutSec 5 | Out-Null
+              $ready = $true
+              break
+            } catch {
+              Start-Sleep -Seconds 2
+            }
+          }
+
+          if (-not $ready) {
+            throw "Application did not start at http://localhost:5174/"
+          }
 
       - name: Run Playwright tests
         run: npx playwright test
